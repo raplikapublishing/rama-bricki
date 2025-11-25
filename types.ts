@@ -33,6 +33,7 @@ export enum AppStep {
     visualDescription: string; // Brief description for the user
     imagePrompt: string; // For Imagen
     videoPrompt: string; // For Veo
+    grokPrompt: string; // For External Video Generators (Grok, Sora, Kling) - Natural Language
   }
   
   export interface GeneratedContent {

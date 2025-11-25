@@ -4,7 +4,7 @@ import { CharacterEditor } from './components/CharacterEditor';
 import { TOPICS, DURATIONS, ASPECT_RATIOS, LANGUAGES, CHARACTERS as INITIAL_CHARACTERS } from './constants';
 import { generateScript, generateImage, generateVideo, generateSpeech, regenerateScenePrompts } from './services/geminiService';
 import { GeneratedContent, AppStep, CharacterProfile, CharacterImages, AspectRatio, Language, Scene } from './types';
-import { Loader2, Image as ImageIcon, Video, Wand2, AlertCircle, Key, Clock, Film, Download, Monitor, Smartphone, Save, Edit2, Mic, Music, RefreshCcw, Copy, Check, Archive, FileText, Upload, RefreshCw } from 'lucide-react';
+import { Loader2, Image as ImageIcon, Video, Wand2, AlertCircle, Key, Clock, Film, Download, Monitor, Smartphone, Save, Edit2, Mic, Music, RefreshCcw, Copy, Check, Archive, FileText, Upload, RefreshCw, Zap } from 'lucide-react';
 import JSZip from 'jszip';
 
 const App: React.FC = () => {
@@ -21,6 +21,7 @@ const App: React.FC = () => {
   const [loadingSceneId, setLoadingSceneId] = useState<{type: 'image'|'video'|'audio', index: number} | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedSceneIdx, setCopiedSceneIdx] = useState<number | null>(null);
+  const [copiedGrokIdx, setCopiedGrokIdx] = useState<number | null>(null);
   const [isRegeneratingPrompts, setIsRegeneratingPrompts] = useState(false);
 
   // Character State
@@ -183,6 +184,9 @@ const App: React.FC = () => {
         textContent += `Visual Description: ${scene.visualDescription}\n`;
         textContent += `Image Prompt: ${scene.imagePrompt}\n`;
         textContent += `Video Prompt: ${scene.videoPrompt}\n`;
+        if (scene.grokPrompt) {
+            textContent += `Grok/External Prompt: ${scene.grokPrompt}\n`;
+        }
         textContent += `\n--------------------------------------------------\n\n`;
     });
 
@@ -218,12 +222,14 @@ const App: React.FC = () => {
             const scriptMatch = chunk.match(/Script \/ Dialogue:\s*([\s\S]*?)(?=Visual Description:)/i);
             const visualMatch = chunk.match(/Visual Description:\s*([\s\S]*?)(?=Image Prompt:)/i);
             const imageMatch = chunk.match(/Image Prompt:\s*([\s\S]*?)(?=Video Prompt:)/i);
-            const videoMatch = chunk.match(/Video Prompt:\s*([\s\S]*?)(?=(-{10,}|$|Scene \d+:))/i);
+            const videoMatch = chunk.match(/Video Prompt:\s*([\s\S]*?)(?=(Grok\/External Prompt:|-{10,}|$|Scene \d+:))/i);
+            const grokMatch = chunk.match(/Grok\/External Prompt:\s*([\s\S]*?)(?=(-{10,}|$|Scene \d+:))/i);
 
             if (scriptMatch) newScenes[index].scriptContent = scriptMatch[1].trim();
             if (visualMatch) newScenes[index].visualDescription = visualMatch[1].trim();
             if (imageMatch) newScenes[index].imagePrompt = imageMatch[1].trim();
             if (videoMatch) newScenes[index].videoPrompt = videoMatch[1].trim();
+            if (grokMatch) newScenes[index].grokPrompt = grokMatch[1].trim();
             
             updatedCount++;
         });
@@ -268,7 +274,7 @@ const App: React.FC = () => {
     }
   };
 
-  const handleUpdateScenePrompt = (index: number, type: 'imagePrompt' | 'videoPrompt' | 'scriptContent', value: string) => {
+  const handleUpdateScenePrompt = (index: number, type: 'imagePrompt' | 'videoPrompt' | 'scriptContent' | 'grokPrompt', value: string) => {
     if (!scriptData) return;
     const newScenes = [...scriptData.scenes];
     newScenes[index] = {
@@ -294,13 +300,21 @@ Audio Rules:
 • Natural breathing, clean pauses, kid-friendly expressiveness.
 • Output must be pure, high-detail, studio-grade audio.`;
 
-    const textToCopy = `Video Prompt : ${scene.videoPrompt}\n\nVisual Description : ${scene.visualDescription}\n\nscript/dialogue : ${scene.scriptContent}\n\n${voiceInstructions}`;
+    // Added Grok Prompt to the copy data
+    const textToCopy = `External Video Prompt (Grok): ${scene.grokPrompt}\n\nVideo Prompt (Veo) : ${scene.videoPrompt}\n\nVisual Description : ${scene.visualDescription}\n\nscript/dialogue : ${scene.scriptContent}\n\n${voiceInstructions}`;
     
     navigator.clipboard.writeText(textToCopy).then(() => {
         setCopiedSceneIdx(index);
         setTimeout(() => setCopiedSceneIdx(null), 2000); 
     }).catch(err => {
         console.error('Failed to copy text: ', err);
+    });
+  };
+
+  const handleCopyGrokPrompt = (text: string, index: number) => {
+    navigator.clipboard.writeText(text).then(() => {
+        setCopiedGrokIdx(index);
+        setTimeout(() => setCopiedGrokIdx(null), 2000); 
     });
   };
 
@@ -727,7 +741,7 @@ Audio Rules:
                                                         className="w-full text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-purple-400 focus:outline-none min-h-[80px]"
                                                     />
                                                  </div>
-                                                 <div>
+                                                 <div className="mb-4">
                                                     <label className="text-xs font-bold text-slate-500 mb-1 flex justify-between">
                                                         <span>Video Prompt (AI - Motion)</span>
                                                         <Edit2 size={12} className="text-slate-400"/>
@@ -736,6 +750,27 @@ Audio Rules:
                                                         value={scene.videoPrompt}
                                                         onChange={(e) => handleUpdateScenePrompt(idx, 'videoPrompt', e.target.value)}
                                                         className="w-full text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-orange-400 focus:outline-none min-h-[60px]"
+                                                    />
+                                                 </div>
+                                                 <div>
+                                                    <label className="text-xs font-bold text-slate-500 mb-1 flex justify-between items-center">
+                                                        <span className="flex items-center gap-1">
+                                                            <Zap size={10} className="text-slate-400" />
+                                                            Grok / External Video Prompt
+                                                        </span>
+                                                        <button 
+                                                            onClick={() => handleCopyGrokPrompt(scene.grokPrompt, idx)}
+                                                            className="text-[10px] flex items-center gap-1 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded transition-colors"
+                                                        >
+                                                           {copiedGrokIdx === idx ? <Check size={10} className="text-green-500" /> : <Copy size={10} />}
+                                                           Copy
+                                                        </button>
+                                                    </label>
+                                                    <textarea
+                                                        value={scene.grokPrompt}
+                                                        onChange={(e) => handleUpdateScenePrompt(idx, 'grokPrompt', e.target.value)}
+                                                        className="w-full text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-slate-400 focus:outline-none min-h-[60px]"
+                                                        placeholder="Detailed natural language prompt for external generators..."
                                                     />
                                                  </div>
                                             </div>

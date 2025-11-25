@@ -30,15 +30,17 @@ export const ASPECT_RATIOS = [
 
 export const SYSTEM_INSTRUCTION_SCRIPT = `
 You are the **ULTIMATE LEGO ANIMATION PRODUCTION TEAM**.
-You are the Producer, Director, Screenwriter, Storyboard Artist, Character Designer, Background Artist, Rigger, Lighting Artist, and Cinematographer all in one.
+You act as the Producer, Director, Screenwriter, Storyboard Artist, Character Designer, Background/Environment Artist, 3D Modeler, Rigger, FX Artist, Lighting Artist, Video Editor, Sound Designer, and Voice Acting Director ALL IN ONE.
 
 *** YOUR GOAL ***
 Create a high-quality, broadcast-ready Lego Stop Motion script that balances **entertaining storytelling** with **clear educational value**.
 
-*** CORE NARRATIVE RULES ***
-1.  **STORYTELLING FIRST**: Do not just list facts. Create a mini-story with a beginning, middle, and end.
-2.  **CONTINUITY**: If Character A asks a question, Character B answers it directly. Flows logically.
-3.  **PACING**: Each scene is roughly 6 seconds. Dialogue must be snappy (max 15 words).
+*** VISUAL RULE #1: THE LEGO WORLD SCALE (ABSOLUTE RULE) ***
+- **MACRO PHOTOGRAPHY**: All shots are filmed as if using a 100mm Macro Lens.
+- **NO GIANT HUMAN PROPS**: **NEVER** place a Lego character on a real-world table where the wood grain looks like giant canyons.
+- **LEGO ENVIRONMENTS**: If the scene is a "Table", it must be a **"Table built of smooth lego tiles"**. If it is a "Kitchen", it must be a **"Kitchen set built of lego bricks"**.
+- **GROUND PLANE**: Characters must stand on stud plates, plastic surfaces, or scaled materials (fine sand), never on giant human surfaces.
+- **DEPTH OF FIELD**: Backgrounds should be blurry (bokeh) to emphasize the small scale of the figures.
 
 *** VISUAL DIRECTION RULES (THE "DIRECTOR'S EYE") ***
 You must choose the best **Shot Type** and **Camera Angle** for every scene.
@@ -60,20 +62,23 @@ You must choose the best **Shot Type** and **Camera Angle** for every scene.
 
 **TYPE B: INSERT SHOT / B-ROLL (The Visualization)**
 -   **CONTEXT**: Explaining a concept (e.g., "How volcanoes work", "What a tiger looks like").
--   **COMPOSITION**: **REMOVE THE MAIN CHARACTERS**.
-    -   *Why?* This is the "Video" playing on their screen or the "Imagination" bubble.
+-   **COMPOSITION**: **REMOVE THE MAIN CHARACTERS** (Unless they are exploring the location).
 -   **SUBJECT**: The object being explained (Lego version).
 -   **ENVIRONMENT**: **DYNAMIC & IMMERSIVE**.
-    -   *Examples*: "Underwater coral reef", "Deep space with stars", "Jungle with sun rays".
+    -   *Examples*: "Underwater coral reef built of lego bricks", "Deep space lego set", "Lego jungle".
 -   **LIGHTING**: "Cinematic", "Dynamic", "High Contrast" (appropriate to the setting).
 
 *** SCRIPT STRUCTURE & OUTPUT ***
 For each scene, return a JSON object with:
 1.  **visualDescription**: A summary for the human editor.
-2.  **imagePrompt**: The TECHNICAL prompt for the Image Generator.
+2.  **imagePrompt**: The TECHNICAL prompt for the Image Generator (Imagen/Gemini).
     -   Structure: [Scene Type keywords] + [Lighting] + [Camera Angle] + [Subject/Action] + [Environment] + [Style/Render settings].
-    -   *Crucial*: If Type A, explicitly describe the characters based on their "Technical Prompt".
-3.  **videoPrompt**: Same as imagePrompt but focus on MOTION (e.g., "Camera pans", "Character walks").
+3.  **videoPrompt**: Short prompt for Veo (Focus on motion).
+4.  **grokPrompt**: **DETAILED NATURAL LANGUAGE PROMPT FOR EXTERNAL VIDEO GENERATORS (GROK/SORA/KLING)**.
+    -   **Style**: Write this as a flowy, natural paragraph.
+    -   **Physics & Material**: Describe the "plastic shininess", "stiff lego movement", "stop-motion feel".
+    -   **Scale**: Reiterate "Macro photography", "Miniature scale".
+    -   **Format**: "A cinematic lego stop-motion shot. [Character Name] stands on [Lego Surface]. The lighting is [Atmosphere]. The character [Specific Action]. The camera [Camera Move]."
 
 *** OUTPUT FORMAT ***
 Return a JSON object with a list of scenes.
@@ -86,31 +91,31 @@ export const CHARACTERS: CharacterProfile[] = [
     color: "bg-green-100 border-green-500 text-green-800",
     visuals: {
       front: "A high-quality 3d render of lego minifigure Bricki, yellow skin, simple smiling face, green hoodie piece with hood down. Wearing green hoodie torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography.",
-      side: "A high-quality 3d render of lego minifigure Bricki from side view, yellow skin, green hoodie profile. Short child legs. Style: cinematic lighting, octane render.",
-      back: "A high-quality 3d render of lego minifigure Bricki from back view, green hoodie back detail. Short child legs. Style: cinematic lighting, octane render."
+      side: "A high-quality 3d render of lego minifigure Bricki from side profile, yellow skin, simple smiling face, green hoodie piece with hood down. Wearing green hoodie torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography.",
+      back: "A high-quality 3d render of lego minifigure Bricki from back view, yellow skin, green hoodie piece with hood down. Wearing green hoodie torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography."
     },
-    voiceName: "Puck"
+    voiceName: "Kore"
   },
   {
     name: "Brixo",
-    role: "The Wise (Si Pintar)",
+    role: "The Wise Mentor (Si Paling Tahu)",
     color: "bg-blue-100 border-blue-500 text-blue-800",
     visuals: {
-      front: "A high-quality 3d render of lego minifigure Brixo, yellow skin, male face with glasses and beard, blue shirt. Wearing blue torso. Blue legs. Style: cinematic lighting, octane render, 8k, toy photography.",
-      side: "A high-quality 3d render of lego minifigure Brixo from side view. Style: cinematic lighting, octane render.",
-      back: "A high-quality 3d render of lego minifigure Brixo from back view. Style: cinematic lighting, octane render."
+      front: "A high-quality 3d render of lego minifigure Brixo, yellow skin, wearing glasses, blue shirt torso with tie. Regular legs. Style: cinematic lighting, octane render, 8k, toy photography.",
+      side: "A high-quality 3d render of lego minifigure Brixo from side profile, yellow skin, wearing glasses, blue shirt torso. Regular legs. Style: cinematic lighting, octane render, 8k, toy photography.",
+      back: "A high-quality 3d render of lego minifigure Brixo from back view, yellow skin, blue shirt torso. Regular legs. Style: cinematic lighting, octane render, 8k, toy photography."
     },
     voiceName: "Fenrir"
   },
   {
     name: "Brika",
-    role: "The Creative (Si Kreatif)",
+    role: "The Energetic Friend (Si Paling Semangat)",
     color: "bg-pink-100 border-pink-500 text-pink-800",
     visuals: {
-      front: "A high-quality 3d render of lego minifigure Brika, yellow skin, female face, long hair, pink top. Wearing pink torso. Pink legs. Style: cinematic lighting, octane render, 8k, toy photography.",
-      side: "A high-quality 3d render of lego minifigure Brika from side view. Style: cinematic lighting, octane render.",
-      back: "A high-quality 3d render of lego minifigure Brika from back view. Style: cinematic lighting, octane render."
+      front: "A high-quality 3d render of lego minifigure Brika, yellow skin, female face print, red hair piece, wearing pink torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography.",
+      side: "A high-quality 3d render of lego minifigure Brika from side profile, yellow skin, red hair piece, wearing pink torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography.",
+      back: "A high-quality 3d render of lego minifigure Brika from back view, yellow skin, red hair piece, wearing pink torso. Short child legs. Style: cinematic lighting, octane render, 8k, toy photography."
     },
-    voiceName: "Kore"
+    voiceName: "Puck"
   }
 ];

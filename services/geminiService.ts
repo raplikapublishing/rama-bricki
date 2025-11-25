@@ -155,8 +155,9 @@ export const generateScript = async (
                 visualDescription: { type: Type.STRING },
                 imagePrompt: { type: Type.STRING },
                 videoPrompt: { type: Type.STRING },
+                grokPrompt: { type: Type.STRING },
             },
-            required: ["sceneNumber", "scriptContent", "visualDescription", "imagePrompt", "videoPrompt"]
+            required: ["sceneNumber", "scriptContent", "visualDescription", "imagePrompt", "videoPrompt", "grokPrompt"]
         }
       }
     },
@@ -193,7 +194,7 @@ export const generateScript = async (
     2. **visualDescription** (HUMAN READABLE):
        - Concise summary. E.g., "Bricki laughs", "A running Cheetah", "The blue sky".
 
-    3. **imagePrompt** AND **videoPrompt** (AI GENERATION):
+    3. **imagePrompt**:
        - **STEP 1: DECIDE SCENE TYPE**:
          - **TYPE A (HOST SHOT)**: Conversation. 
            - **CRITICAL**: You MUST COPY-PASTE the exact "Technical Prompt" provided below for the character. Do not summarize it. 
@@ -201,9 +202,15 @@ export const generateScript = async (
          - **TYPE B (INSERT SHOT)**: Explaining a concept. 
             - **CRITICAL**: DO NOT INCLUDE CHARACTERS.
             - **SUBJECT**: Describe the object vividy (e.g., "A Lego Cheetah running").
-            - **ENVIRONMENT**: Match the subject.
+            - **ENVIRONMENT**: Match the subject but KEEP IT LEGO SCALE. (e.g. "A lego savannah built of bricks").
        
        - **LIGHTING**: ALWAYS prepend "Soft global illumination, neutral studio lighting, perfect exposure".
+
+    4. **grokPrompt** (For External Video Generators):
+       - Write a RICH, NATURAL LANGUAGE description.
+       - Include: "Macro photography", "Tilt-shift", "Plastic texture".
+       - Describe the MOVEMENT clearly.
+       - Example: "A cinematic macro video of a Lego minifigure running through a forest built of green lego bricks. The camera pans low to the ground. The lighting is dappled sunlight. Depth of field is shallow."
 
     *** TECHNICAL CHARACTER DESCRIPTIONS (USE THESE EXACTLY) ***
   `;
@@ -253,9 +260,10 @@ export const regenerateScenePrompts = async (
             properties: {
                 sceneNumber: { type: Type.INTEGER },
                 imagePrompt: { type: Type.STRING },
-                videoPrompt: { type: Type.STRING }
+                videoPrompt: { type: Type.STRING },
+                grokPrompt: { type: Type.STRING }
             },
-            required: ["sceneNumber", "imagePrompt", "videoPrompt"]
+            required: ["sceneNumber", "imagePrompt", "videoPrompt", "grokPrompt"]
         }
     };
 
@@ -264,7 +272,7 @@ export const regenerateScenePrompts = async (
 
     *** TASK: REGENERATE VISUAL PROMPTS ***
     You are provided with an existing list of scenes. 
-    Your goal is to REWRITE the 'imagePrompt' and 'videoPrompt' for each scene.
+    Your goal is to REWRITE the 'imagePrompt', 'videoPrompt' and 'grokPrompt' for each scene.
     
     *** VISUAL DIRECTIVE ***
     1. **DECIDE SCENE TYPE**:
@@ -273,8 +281,10 @@ export const regenerateScenePrompts = async (
        - **Illustrative / B-Roll (Type B)**: Explaining a concept? **DO NOT include the characters**.
     
     2. **LIGHTING**: Use "Soft global illumination, neutral studio lighting, perfect exposure".
+    
+    3. **GROK PROMPT**: Make it a rich, natural language description of the video file, emphasizing Macro Lego Scale and Physics.
 
-    3. **UPDATE CHARACTER**: Use these NEW TECHNICAL PROMPTS EXACTLY:
+    *** TECHNICAL PROMPTS ***
     `;
 
     characters.forEach(char => {
@@ -303,7 +313,7 @@ export const regenerateScenePrompts = async (
 
     if (!response.text) throw new Error("Failed to regenerate prompts.");
 
-    const newPrompts = JSON.parse(response.text) as {sceneNumber: number, imagePrompt: string, videoPrompt: string}[];
+    const newPrompts = JSON.parse(response.text) as {sceneNumber: number, imagePrompt: string, videoPrompt: string, grokPrompt: string}[];
 
     return currentScenes.map(originalScene => {
         const update = newPrompts.find(p => p.sceneNumber === originalScene.sceneNumber);
@@ -311,7 +321,8 @@ export const regenerateScenePrompts = async (
             return {
                 ...originalScene,
                 imagePrompt: update.imagePrompt,
-                videoPrompt: update.videoPrompt
+                videoPrompt: update.videoPrompt,
+                grokPrompt: update.grokPrompt || originalScene.grokPrompt || ""
             };
         }
         return originalScene;
@@ -427,61 +438,11 @@ export const generateImage = async (
 ): Promise<ImageGenerationResult> => {
   const ai = getClient();
 
-  const enhancedPrompt = `${prompt} . professional soft studio lighting, soft global illumination, neutral white balance, perfectly exposed, soft shadows, macro photography, tilt-shift, depth of field, high quality, 8k, masterpiece, detailed plastic texture, full frame, no black bars`;
+  const enhancedPrompt = `${prompt} . professional soft studio lighting, soft global illumination, neutral white balance, perfectly exposed, soft shadows, macro photography, tilt-shift, depth of field, high quality, 8k, masterpiece, detailed plastic texture, full frame, no black bars, no watermark`;
 
-  // STRATEGY 1: IF REFERENCE IMAGE EXISTS, USE MULTIMODAL GENERATION (Gemini 2.5 Flash Image)
-  // This ensures the model "sees" the colors and shapes of the character.
-  if (referenceImageBase64) {
-      try {
-        const imagePart = {
-            inlineData: {
-                mimeType: 'image/jpeg',
-                data: referenceImageBase64.split(',')[1]
-            }
-        };
-
-        const multimodalPrompt = `
-        REFERENCE IMAGE: This is the exact character design. Look at the colors of the clothes, the face print, and the hair style.
-        TASK: Generate a NEW image of this character based on the following scene description.
-        SCENE: ${enhancedPrompt}
-        
-        IMPORTANT:
-        - Maintain the EXACT colors and visual style of the reference character.
-        - Place them in the environment described in the scene.
-        - Use the requested aspect ratio.
-        `;
-
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-image', // Supports image input for generation
-            contents: {
-                parts: [imagePart, { text: multimodalPrompt }],
-            },
-            config: {
-                responseModalities: [Modality.IMAGE],
-                imageConfig: {
-                    aspectRatio: aspectRatio 
-                }
-            },
-        });
-
-        const part = response.candidates?.[0]?.content?.parts?.[0];
-        if (!part || !part.inlineData || !part.inlineData.data) {
-            throw new Error("Failed to generate consistent character image.");
-        }
-
-        return {
-            imageData: part.inlineData.data,
-            mimeType: 'image/jpeg',
-        };
-
-      } catch (e) {
-          console.warn("Multimodal generation failed, falling back to Imagen text-only.", e);
-          // Fall through to Imagen logic below
-      }
-  }
-
-  // STRATEGY 2: IMAGEN 3 (High Quality Text-to-Image)
-  // Used for B-Roll/Insert shots or if no reference image provided.
+  // PRIMARY STRATEGY: IMAGEN 3 (High Quality, No Watermark)
+  // We prioritize this to ensure 'addWatermark: false' is respected.
+  // NOTE: This model is Text-to-Image only via this method. We ignore referenceImageBase64 to guarantee NO WATERMARK.
   try {
     const response = await ai.models.generateImages({
         model: 'imagen-3.0-generate-001',
@@ -489,7 +450,8 @@ export const generateImage = async (
         config: {
             numberOfImages: 1,
             outputMimeType: 'image/jpeg',
-            aspectRatio: aspectRatio, 
+            aspectRatio: aspectRatio,
+            addWatermark: false, 
         },
     });
 
@@ -502,31 +464,8 @@ export const generateImage = async (
     };
 
   } catch (e: any) {
-      console.warn("Imagen 3.0 generation failed. Falling back to Gemini 2.5 Flash Image.", e);
-      
-      const flashPrompt = `${enhancedPrompt}, ${aspectRatio === '9:16' ? 'vertical, full body' : 'wide, cinematic'}`;
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: {
-            parts: [{ text: flashPrompt }],
-        },
-        config: {
-            responseModalities: [Modality.IMAGE],
-            imageConfig: {
-                aspectRatio: aspectRatio
-            }
-        },
-      });
-
-      const part = response.candidates?.[0]?.content?.parts?.[0];
-      if (!part || !part.inlineData || !part.inlineData.data) {
-        throw new Error("Failed to generate image (Fallback also failed).");
-      }
-
-      return {
-        imageData: part.inlineData.data,
-        mimeType: 'image/jpeg',
-      };
+      console.error("Imagen 3.0 generation failed.", e);
+      throw new Error(`Image generation failed: ${e.message || "Unknown Error"}. Fallback disabled to prevent watermarks.`);
   }
 };
 
